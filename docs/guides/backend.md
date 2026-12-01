@@ -68,13 +68,15 @@ $env:Admin__Key = "<any 32+ character test key>"
 dotnet run --project src/Memories.Api
 ```
 
-## In Azure (next step)
+## In Azure
 
-- Azure Container Apps for the API, with a managed identity that has *Storage Blob Data Contributor* on the storage
-  account: links are user-delegation SAS, so no storage key exists anywhere.
-- Azure SQL free offer (`Database:Provider` = `SqlServer`).
-- `Admin:Key` from Key Vault. `Google:ClientIds` is in `appsettings.json`: the web client id
-  `551245203299-je1rdd4mvqcs16td3kaganpjvkhf5omf.apps.googleusercontent.com` (Google Cloud project "Memories").
-  The app uses the same id as Credential Manager's `serverClientId`. A client id is not a secret.
-- Google Cloud project with an OAuth consent screen, a **web** client id, and an **Android** client id for package
-  `com.memoriesapp` with the SHA-1 of the release signing key (`keytool -list -v -keystore memories.jks`). Blob soft delete and versioning on; lifecycle rule to the Cold tier.
+Described in `infra/main.bicep` and deployed on every merge by `.github/workflows/deploy-backend.yml`; the one-time
+setup is in [azure-setup.md](azure-setup.md). The API runs on Container Apps with a managed identity that has
+*Storage Blob Data Contributor* on the storage account (links are user-delegation SAS, so no storage key exists) and
+is the Entra admin of its Azure SQL free-offer database (no SQL password). `Admin:Key` is a Container Apps secret
+from the `MEM_ADMIN_KEY` GitHub secret. `Google:ClientIds` is in `appsettings.json`: the web client id
+`551245203299-je1rdd4mvqcs16td3kaganpjvkhf5omf.apps.googleusercontent.com` (Google Cloud project "Memories"); the app
+uses the same id as Credential Manager's `serverClientId`. A client id is not a secret.
+
+Google Cloud also has an **Android** client id for package `com.memoriesapp` with the SHA-1 of each signing key
+(test key now; add the release key's SHA-1 from `keytool -list -v -keystore memories.jks`).

@@ -1,0 +1,99 @@
+# Deploys the backend to Azure.
+#   Pull requests: checks that the image builds and infra/main.bicep compiles (nothing is deployed).
+#   Merge to main: builds the API image, pushes it to GitHub Packages, deploys infra/main.bicep, checks /health.
+# One-time setup (Azure, secrets, making the image public): docs/guides/azure-setup.md.
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', 'infra/**', '.github/workflows/deploy-backend.yml']
+  pull_request:
+    paths: ['backend/**', 'infra/**', '.github/workflows/deploy-backend.yml']
+  workflow_dispatch:
+
+# Deploys never cancel each other; a newer one waits.
+concurrency:
+  group: deploy-backend-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/memories-api
+  RESOURCE_GROUP: ${{ vars.MEM_RESOURCE_GROUP || 'rg-memories-prod-cin-001' }}
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Infrastructure file compiles
+        run: az bicep build --file infra/main.bicep --stdout > /dev/null
+      - name: API image builds
+        run: docker build -t memories-api:check backend
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write   # push the image to GitHub Packages
+      id-token: write   # sign in to Azure without a stored password (OIDC)
+    env:
+      HAS_AZURE: ${{ secrets.AZURE_CLIENT_ID != '' && secrets.MEM_ADMIN_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and push the API image
+        run: |
+          tag="${IMAGE}:${GITHUB_SHA::12}"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -t "$tag" -t "${IMAGE}:latest" backend
+          docker push "$tag"
+          docker push "${IMAGE}:latest"
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Azure is not set up yet
+        if: env.HAS_AZURE != 'true'
+        run: |
+          echo "::warning::Skipping the Azure deploy: add AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and MEM_ADMIN_KEY (docs/guides/azure-setup.md)."
+
+      - name: Sign in to Azure
+        if: env.HAS_AZURE == 'true'
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy infra/main.bicep
+        if: env.HAS_AZURE == 'true'
+        env:
+          ADMIN_KEY: ${{ secrets.MEM_ADMIN_KEY }}
+          BUDGET_EMAIL: ${{ vars.MEM_BUDGET_EMAIL }}
+        run: |
+          if [ -z "$BUDGET_EMAIL" ]; then
+            echo "::error::Set the repository variable MEM_BUDGET_EMAIL (the address for budget alerts)."; exit 1
+          fi
+          url=$(az deployment group create \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "deploy-memories-prod-${GITHUB_RUN_NUMBER}" \
+            --template-file infra/main.bicep \
+            --parameters image="$TAG" adminKey="$ADMIN_KEY" budgetEmail="$BUDGET_EMAIL" \
+            --query properties.outputs.apiUrl.value -o tsv)
+          echo "API_URL=$url" >> "$GITHUB_ENV"
+          echo "### Memories API: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the API answers
+        if: env.HAS_AZURE == 'true'
+        run: |
+          # Scaled to zero and a paused database: the first answer can take a minute.
+          for i in $(seq 1 20); do
+            if curl -fsS --max-time 30 "$API_URL/health"; then echo; echo "API is up."; exit 0; fi
+            sleep 15
+          done
+          echo "::error::$API_URL/health did not answer. If the log says the image could not be pulled, make the memories-api package public (docs/guides/azure-setup.md, step 5)."
+          exit 1

@@ -6,6 +6,7 @@ pattern), with no separate password or Microsoft sign-in.
 
 - **App:** React Native + TypeScript in [`app/`](app/) — see [app/README.md](app/README.md)
 - **Backend:** .NET API in [`backend/`](backend/) — see [docs/guides/backend.md](docs/guides/backend.md)
+- **Azure:** everything in [`infra/main.bicep`](infra/main.bicep), deployed on every merge — one-time setup in [docs/guides/azure-setup.md](docs/guides/azure-setup.md)
 - **Docs:** [`docs/`](docs/) — start with [docs/project-notes.md](docs/project-notes.md)
 - **Install:** download the latest APK from this repository's Releases page — see [docs/guides/build-pipeline.md](docs/guides/build-pipeline.md)
 
@@ -13,7 +14,7 @@ pattern), with no separate password or Microsoft sign-in.
 |---|---|
 | 1. App scaffold, phone-lock unlock, stacked-days home, build pipeline | In progress (0.1.0) |
 | 2. Backend: a container per user, phone pairing, signed requests, upload links | In progress |
-| 2b. Deploy to Azure (storage, SQL, Container Apps, Key Vault) | Planned |
+| 2b. Azure infrastructure as code and automatic deploys | In progress |
 | 3. Backup from the phone (folders, Wi-Fi only, originals kept) | Planned |
 | 4. Timeline, viewer and details | Planned |
 | 5. Albums, multi-select, tags and favourites | Planned |
