@@ -2,6 +2,7 @@
 
 | Document | What it covers |
 |---|---|
+| [architecture.md](architecture.md) | Architecture: components, diagrams, why a storage container per user and why the API runs in a container, flows, security, costs, decisions |
 | [project-notes.md](project-notes.md) | Kickoff: goal, decisions, features by phase, architecture, costs, open questions. Start here. |
 | [ui/ui-decisions.md](ui/ui-decisions.md) | Planned screens, browse styles and the chosen logo |
 | [guides/backend.md](guides/backend.md) | The API: users, containers, pairing, signed requests, routes, running it locally |
