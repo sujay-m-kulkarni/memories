@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Deep navy behind the stacked photo cards (0.1.0) -->
+    <color name="ic_launcher_background">#1A2333</color>
+</resources>
