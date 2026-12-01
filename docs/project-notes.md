@@ -4,7 +4,7 @@ _Revision 1 — 1 Dec 2026._
 
 ## 1. Goal
 
-A personal photo library that Sujay builds and owns, instead of Google Drive or Google Photos. Photos and videos live
+A private photo library that Sujay builds and owns, usable by him and the people he adds, instead of Google Drive or Google Photos. Photos and videos live
 in his own Azure account, can be browsed any time from the phone, and are easy to reorganise.
 
 ## 2. Decisions made
@@ -20,6 +20,7 @@ in his own Azure account, can be browsed any time from the phone, and are easy t
 | Delivery | Signed APK on GitHub Releases on every merge to `main`, installed on the phone; no Play Store |
 | Logo | Option 1, **stacked cards** (three fanned photo cards) |
 | Home screen | **Stacked days** (Android recent-apps style), with card-stack sorting and stories as other browse styles |
+| Users | **More than one person can use it. Each user gets their own Blob Storage container** (`u-<user id>`), created when they first pair a phone; one user's links and API calls can never reach another user's container |
 | Code | Everything (app, backend, infrastructure, docs) lives in this repository |
 
 ## 3. Features by phase
@@ -52,9 +53,15 @@ Phone (React Native)                         Azure (personal subscription)
                                               └─ Azure SQL (free offer): photos, albums, tags, devices
 ```
 
-**Pairing a phone.** A one-time setup code is generated in Azure. The app creates a key pair in the Android Keystore,
+**One container per user.** Every user has a user record and a private container named `u-<user id>` (lower-case
+GUID, so it meets Azure's naming rules). Originals and previews sit in that container under `originals/` and
+`previews/`. The API works out the user from the signed request's device key, never from anything the app sends, and
+the SAS links it hands out are scoped to that user's container only and expire in minutes. Deleting a user deletes
+their container. Quotas and costs can be read per container.
+
+**Pairing a phone.** A one-time setup code, tied to one user, is generated in Azure. The app creates a key pair in the Android Keystore,
 usable only after the phone lock, and registers the public key with the API using the code. Every request is signed
-with that key. A lost phone is removed by deleting its device record; a new phone pairs with a new code.
+with that key. A lost phone is removed by deleting its device record; a new phone pairs with a new code. One user can pair several phones; they all reach the same container.
 
 **Safety nets.** Blob soft delete and versioning on; recycle bin in the app; lifecycle rule moves originals to Cold.
 

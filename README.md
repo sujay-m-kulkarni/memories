@@ -1,6 +1,6 @@
 # Memories — personal photo library on Azure (Android)
 
-A private photo app for one person: photos and videos back up from the phone to **your own Azure storage**, and you
+A private photo app: photos and videos back up from the phone to **your own Azure storage**, with a separate storage container for every user, and you
 browse, organise and search them from the app. It opens with the **phone's own screen lock** (fingerprint, face, PIN or
 pattern), with no separate password or Microsoft sign-in.
 
