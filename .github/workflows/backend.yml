@@ -1,0 +1,35 @@
+# Builds and tests the .NET backend whenever backend code changes: on pull requests, on main,
+# and on pushes to any branch (so a branch can be checked before its PR is opened).
+# Deploying to Azure is added in a later step.
+name: Backend build
+
+on:
+  push:
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  pull_request:
+    paths: ['backend/**', '.github/workflows/backend.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build (warnings fail the build)
+        run: dotnet build backend/tests/Memories.Api.Tests --configuration Release
+
+      - name: Tests
+        run: dotnet test backend/tests/Memories.Api.Tests --configuration Release --no-build --logger "console;verbosity=normal"

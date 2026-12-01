@@ -5,14 +5,15 @@ browse, organise and search them from the app. It opens with the **phone's own s
 pattern), with no separate password or Microsoft sign-in.
 
 - **App:** React Native + TypeScript in [`app/`](app/) — see [app/README.md](app/README.md)
-- **Backend:** .NET API, Azure Functions and Azure Storage in `backend/` (coming in the next steps)
+- **Backend:** .NET API in [`backend/`](backend/) — see [docs/guides/backend.md](docs/guides/backend.md)
 - **Docs:** [`docs/`](docs/) — start with [docs/project-notes.md](docs/project-notes.md)
 - **Install:** download the latest APK from this repository's Releases page — see [docs/guides/build-pipeline.md](docs/guides/build-pipeline.md)
 
 | Build step | Status |
 |---|---|
 | 1. App scaffold, phone-lock unlock, stacked-days home, build pipeline | In progress (0.1.0) |
-| 2. Backend: Azure storage, database, API, pairing a phone | Planned |
+| 2. Backend: a container per user, phone pairing, signed requests, upload links | In progress |
+| 2b. Deploy to Azure (storage, SQL, Container Apps, Key Vault) | Planned |
 | 3. Backup from the phone (folders, Wi-Fi only, originals kept) | Planned |
 | 4. Timeline, viewer and details | Planned |
 | 5. Albums, multi-select, tags and favourites | Planned |
