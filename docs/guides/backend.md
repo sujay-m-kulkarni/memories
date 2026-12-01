@@ -73,6 +73,8 @@ dotnet run --project src/Memories.Api
 - Azure Container Apps for the API, with a managed identity that has *Storage Blob Data Contributor* on the storage
   account: links are user-delegation SAS, so no storage key exists anywhere.
 - Azure SQL free offer (`Database:Provider` = `SqlServer`).
-- `Admin:Key` from Key Vault; `Google:ClientIds` set to the web client id.
+- `Admin:Key` from Key Vault. `Google:ClientIds` is in `appsettings.json`: the web client id
+  `551245203299-je1rdd4mvqcs16td3kaganpjvkhf5omf.apps.googleusercontent.com` (Google Cloud project "Memories").
+  The app uses the same id as Credential Manager's `serverClientId`. A client id is not a secret.
 - Google Cloud project with an OAuth consent screen, a **web** client id, and an **Android** client id for package
   `com.memoriesapp` with the SHA-1 of the release signing key (`keytool -list -v -keystore memories.jks`). Blob soft delete and versioning on; lifecycle rule to the Cold tier.
