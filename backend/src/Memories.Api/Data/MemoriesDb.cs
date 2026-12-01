@@ -9,7 +9,20 @@ public class User
     public string DisplayName { get; set; } = "";
     /// <summary>The user's own container, <c>u-&lt;id&gt;</c> (see <see cref="Storage.ContainerNames"/>).</summary>
     public string Container { get; set; } = "";
+    /// <summary>Lower-case Gmail address, for users who sign in with Google. Null for users paired by setup code.</summary>
+    public string? Email { get; set; }
+    /// <summary>Google's permanent id for the account ("sub"), set on first Google sign-in.</summary>
+    public string? GoogleSubject { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A Gmail address the admin has approved. Only these can sign in with Google.</summary>
+public class AllowedEmail
+{
+    /// <summary>Lower-case address; the key.</summary>
+    public string Email { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public DateTimeOffset AddedAt { get; set; }
 }
 
 /// <summary>A phone paired to a user. Requests are signed with the key kept in that phone's Android Keystore.</summary>
@@ -55,6 +68,7 @@ public class MemoriesDb(DbContextOptions<MemoriesDb> options) : DbContext(option
     public DbSet<Device> Devices => Set<Device>();
     public DbSet<SetupCode> SetupCodes => Set<SetupCode>();
     public DbSet<Photo> Photos => Set<Photo>();
+    public DbSet<AllowedEmail> AllowedEmails => Set<AllowedEmail>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -63,6 +77,17 @@ public class MemoriesDb(DbContextOptions<MemoriesDb> options) : DbContext(option
             e.Property(x => x.DisplayName).HasMaxLength(100);
             e.Property(x => x.Container).HasMaxLength(63);
             e.HasIndex(x => x.Container).IsUnique();
+            e.Property(x => x.Email).HasMaxLength(254);
+            e.Property(x => x.GoogleSubject).HasMaxLength(255);
+            // Filtered, so many users without an email (setup-code users) are fine on SQL Server too.
+            e.HasIndex(x => x.Email).IsUnique().HasFilter("[Email] IS NOT NULL");
+            e.HasIndex(x => x.GoogleSubject).IsUnique().HasFilter("[GoogleSubject] IS NOT NULL");
+        });
+        b.Entity<AllowedEmail>(e =>
+        {
+            e.HasKey(x => x.Email);
+            e.Property(x => x.Email).HasMaxLength(254);
+            e.Property(x => x.DisplayName).HasMaxLength(100);
         });
         b.Entity<Device>(e =>
         {

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Memories.Api.Auth;
 using Memories.Api.Endpoints;
+using Memories.Api.Identity;
 using Memories.Api.Storage;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -43,13 +44,23 @@ public sealed class FakePhotoStore : IPhotoStore
     }
 }
 
-/// <summary>The real API with a throw-away SQLite file and the fake store.</summary>
+/// <summary>Stands in for Google: a token is just a key into this table.</summary>
+public sealed class FakeGoogle : IGoogleIdentity
+{
+    public Dictionary<string, GoogleAccount> Tokens { get; } = [];
+
+    public Task<GoogleAccount?> ValidateAsync(string idToken, CancellationToken ct) =>
+        Task.FromResult(Tokens.TryGetValue(idToken, out var a) ? a : null);
+}
+
+/// <summary>The real API with a throw-away SQLite file, the fake store and fake Google.</summary>
 public sealed class TestApp : WebApplicationFactory<Program>
 {
     public const string AdminKey = "test-admin-key-0123456789abcdef0123456789";
     private readonly string _dbFile = Path.Combine(Path.GetTempPath(), $"memories-test-{Guid.NewGuid():N}.db");
 
     public FakePhotoStore Store { get; } = new();
+    public FakeGoogle Google { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -57,7 +68,11 @@ public sealed class TestApp : WebApplicationFactory<Program>
         builder.UseSetting("Database:Provider", "Sqlite");
         builder.UseSetting("ConnectionStrings:Memories", $"Data Source={_dbFile}");
         builder.UseSetting("Admin:Key", AdminKey);
-        builder.ConfigureTestServices(services => services.AddSingleton<IPhotoStore>(Store));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<IPhotoStore>(Store);
+            services.AddSingleton<IGoogleIdentity>(Google);
+        });
     }
 
     protected override void Dispose(bool disposing)
@@ -79,6 +94,24 @@ public sealed class TestApp : WebApplicationFactory<Program>
         var r = await Admin().PostAsJsonAsync("/admin/users", new NewUserRequest(name));
         r.EnsureSuccessStatusCode();
         return (await r.Content.ReadFromJsonAsync<NewUserResponse>())!;
+    }
+
+    public async Task AllowAsync(string email, string name)
+    {
+        var r = await Admin().PostAsJsonAsync("/admin/allowed-emails", new AllowEmailRequest(email, name));
+        r.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>Signs in with Google on a new phone. Returns the response and the phone (paired if it worked).</summary>
+    public async Task<(HttpResponseMessage Response, Phone Phone)> PairWithGoogleAsync(string token, string name = "Pixel")
+    {
+        var phone = new Phone(this);
+        var r = await CreateClient().PostAsJsonAsync("/pair/google", new GooglePairRequest(token, name, phone.PublicKey));
+        if (r.IsSuccessStatusCode)
+        {
+            phone.DeviceId = (await r.Content.ReadFromJsonAsync<PairResponse>())!.DeviceId;
+        }
+        return (r, phone);
     }
 
     public async Task<Phone> PairAsync(string setupCode, string name = "Pixel")

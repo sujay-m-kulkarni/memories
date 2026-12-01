@@ -1,6 +1,7 @@
 using Memories.Api.Auth;
 using Memories.Api.Data;
 using Memories.Api.Endpoints;
+using Memories.Api.Identity;
 using Memories.Api.Storage;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,6 +24,7 @@ builder.Services.AddDbContext<MemoriesDb>(o =>
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IPhotoStore, AzureBlobPhotoStore>();
+builder.Services.AddSingleton<IGoogleIdentity, GoogleIdentity>();
 builder.Services.AddScoped<AdminKeyFilter>();
 
 var app = builder.Build();
