@@ -23,7 +23,7 @@ reading photos and videos). A library can't quietly add, say, location or contac
 | `release: minor` | 0.2.0 → 0.3.0 |
 | none (a fix) | 0.2.0 → 0.2.1 |
 
-With no version tag yet, it counts on from `app/package.json` (0.1.0). The rules are in `app/scripts/next-version.mjs`.
+With no version tag yet, it counts on from `app/package.json` (0.0.1), so the first release, labelled `release: minor`, is 0.1.0. The rules are in `app/scripts/next-version.mjs`.
 Only the newest 10 fix releases are kept; major and minor releases are kept for good.
 
 **Merges queue, they don't cancel.** A new push to a PR branch cancels that branch's running build, but builds on

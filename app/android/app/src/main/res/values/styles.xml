@@ -1,0 +1,12 @@
+<resources>
+
+    <color name="memories_bg">#0E1013</color>
+
+    <!-- Base application theme. -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <!-- Dark window from the first frame (no white flash while JavaScript loads). -->
+        <item name="android:windowBackground">@color/memories_bg</item>
+    </style>
+
+</resources>
