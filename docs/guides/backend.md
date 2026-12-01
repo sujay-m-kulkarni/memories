@@ -7,9 +7,11 @@ push that touches `backend/` (`.github/workflows/backend.yml`).
 
 | Thing | What it is |
 |---|---|
-| **User** | A person using Memories. Added by the admin (`POST /admin/users`). |
+| **Allowed email** | A Gmail address the admin has approved (`POST /admin/allowed-emails`). Only these can sign in with Google. |
+| **User** | A person using Memories. Made automatically the first time an approved Gmail signs in, or by the admin (`POST /admin/users`) for someone without Google. |
 | **Container** | Each user's own private Blob Storage container, `u-<user id>` (34 characters). Created with the user, deleted with the user. Originals go in `originals/<photo id>`. |
-| **Setup code** | A one-time code like `K7MXQ-3HD9P`, valid 24 hours, that pairs one phone to one user. Only its hash is stored. |
+| **Google sign-in** | The usual way to pair a phone: once per phone. The phone lock opens the app every day after that. |
+| **Setup code** | The backup way to pair: a one-time code like `K7MXQ-3HD9P`, valid 24 hours, for one user. Only its hash is stored. |
 | **Device** | A paired phone. Holds the phone's public key; the private key stays in the phone's Android Keystore, behind the phone lock. |
 
 A user can pair several phones; all of them reach the same container. Nothing a phone sends can point it at another
@@ -24,6 +26,10 @@ link it hands out covers one file in that user's container for 15 minutes.
 | `POST /admin/users` | admin key | Add a user: makes their container and a first setup code |
 | `POST /admin/users/{id}/setup-codes` | admin key | Another setup code (a second phone, a new phone) |
 | `DELETE /admin/users/{id}` | admin key | Remove a user and their container |
+| `GET /admin/allowed-emails` | admin key | The Gmail allow-list |
+| `POST /admin/allowed-emails` | admin key | Approve a Gmail address: `{ email, displayName }` |
+| `DELETE /admin/allowed-emails/{email}` | admin key | Stop new phones signing in with it (paired phones keep working until unpaired) |
+| `POST /pair/google` | Google ID token | Pair a phone: `{ idToken, deviceName, publicKey }` → `{ deviceId }`. First sign-in of an approved address makes its user and container |
 | `POST /pair` | setup code | Pair a phone: `{ setupCode, deviceName, publicKey }` → `{ deviceId }` |
 | `GET /api/me` | signed | Who am I, how many photos |
 | `POST /api/uploads` | signed | Announce a file (name, type, size, SHA-256, date taken) → a write-only link, or "already backed up" |
@@ -33,6 +39,12 @@ link it hands out covers one file in that user's container for 15 minutes.
 
 **Admin key.** `X-Admin-Key` must match the `Admin:Key` setting (32+ characters, kept in Key Vault in Azure). With no
 key set, admin routes are closed.
+
+**Google sign-in.** The API checks the ID token's signature against Google's keys, its expiry and issuer, that the
+email is verified, and that the token was issued for Memories: its audience must be listed in `Google:ClientIds`. The
+app asks for the token with the **web** client id (Android Credential Manager's `serverClientId`). With no client id
+configured, Google sign-in is off. An address already linked to one Google account can't be taken over by a new
+account with the same address.
 
 **Signed requests.** Every `/api` request carries `X-Device-Id`, `X-Timestamp` (Unix seconds, within 5 minutes of the
 server) and `X-Signature`: an ECDSA P-256 / SHA-256 signature, DER-encoded and base64, of
@@ -61,4 +73,6 @@ dotnet run --project src/Memories.Api
 - Azure Container Apps for the API, with a managed identity that has *Storage Blob Data Contributor* on the storage
   account: links are user-delegation SAS, so no storage key exists anywhere.
 - Azure SQL free offer (`Database:Provider` = `SqlServer`).
-- `Admin:Key` from Key Vault. Blob soft delete and versioning on; lifecycle rule to the Cold tier.
+- `Admin:Key` from Key Vault; `Google:ClientIds` set to the web client id.
+- Google Cloud project with an OAuth consent screen, a **web** client id, and an **Android** client id for package
+  `com.memoriesapp` with the SHA-1 of the release signing key (`keytool -list -v -keystore memories.jks`). Blob soft delete and versioning on; lifecycle rule to the Cold tier.

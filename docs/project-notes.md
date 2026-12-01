@@ -14,7 +14,8 @@ in his own Azure account, can be browsed any time from the phone, and are easy t
 | Name | **Memories** (repo `memories`) |
 | Platform | **Android only** |
 | App | **React Native** (bare CLI) + **TypeScript**, same setup as Anchor (the password manager) |
-| Unlock | **The phone's own screen lock** (fingerprint, face, PIN or pattern) through the Android Keystore. No Memories password, no Microsoft sign-in |
+| Sign-in | **Sign in with Google (Gmail) once per phone** to pair it; only **Gmail addresses the owner approves** can join. A one-time setup code is the backup way |
+| Unlock | **The phone's own screen lock** (fingerprint, face, PIN or pattern) through the Android Keystore, every time the app opens. No Memories password, no Microsoft sign-in |
 | Backend | .NET API on Azure Container Apps, Azure Functions for thumbnails and EXIF, Azure SQL (free offer) for details, albums and tags |
 | Photo storage | Azure Blob Storage: originals in the **Cold** tier, thumbnails and previews in **Hot**; single-region (LRS) plus a copy on an external drive at home |
 | Delivery | Signed APK on GitHub Releases on every merge to `main`, installed on the phone; no Play Store |
