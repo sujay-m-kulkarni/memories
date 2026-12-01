@@ -35,7 +35,7 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<MemoriesDb>().Database.EnsureCreated();
 }
 
-app.UseHttpsRedirection();
+// No HTTPS redirect here: Container Apps ingress accepts HTTPS only and passes plain HTTP to the container.
 app.UseMiddleware<DeviceAuthMiddleware>();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
