@@ -5,15 +5,23 @@ Everything in Azure is described in [`infra/main.bicep`](../../infra/main.bicep)
 touches `backend/` or `infra/`. Nobody creates resources by hand. This page is the one-time part: a resource group,
 a sign-in for GitHub, and a few repository settings. **All of it works from a phone browser.**
 
-## What gets created (resource group `memories-rg`, Central India)
+## Names
+
+Everything follows Microsoft's Cloud Adoption Framework naming: `<type>-<workload>-<environment>-<region>-<instance>`,
+with `cin` for Central India. Memories has **its own resource group** with nothing else in it, so its cost and
+access are separate from any other project (such as VERA). Storage and SQL server names must be unique across all of
+Azure, so they end in four characters made from the resource group instead of `001`. Every resource is tagged
+`workload=memories`, `environment=prod`, `owner`, `managedBy=bicep` and `repo`.
+
+## What gets created (resource group `rg-memories-prod-cin-001`, Central India)
 
 | Resource | What it's for | Expected cost |
 |---|---|---|
-| Storage account `memories…` | Photos: one private container per user (`u-<user id>`); 30-day soft delete; versioning | About ₹480/month for 1 TB (originals in Cold) |
-| Azure SQL `memories-sql-…` / `memories` | Users, phones, photo details. Free offer: pauses instead of billing | ₹0 |
-| Container App `memories-api` | The API. Scales to zero when idle | ₹0 within the monthly free grant |
-| Log Analytics `memories-logs` | API logs, capped at 0.1 GB a day, kept 30 days | A few rupees |
-| Budget `memories-monthly` | Email at 80% of ₹600, and if the month is forecast to go over | ₹0 |
+| Storage account `stmemoriesprodcin` + 4 | Photos: one private container per user (`u-<user id>`); 30-day soft delete; versioning | About ₹480/month for 1 TB (originals in Cold) |
+| SQL server `sql-memories-prod-cin-` + 4, database `sqldb-memories-prod` | Users, phones, photo details. Free offer: pauses instead of billing | ₹0 |
+| Container Apps environment `cae-memories-prod-cin-001`, app `ca-memories-api-prod-cin-001` | The API. Scales to zero when idle | ₹0 within the monthly free grant |
+| Log Analytics `log-memories-prod-cin-001` | API logs, capped at 0.1 GB a day, kept 30 days | A few rupees |
+| Budget `budget-memories-prod-monthly` | Email at 80% of ₹600, and if the month is forecast to go over | ₹0 |
 
 No passwords or storage keys exist: the API signs in to storage and SQL with its own managed identity, and GitHub
 signs in to Azure with a short-lived token (OIDC).
@@ -32,13 +40,13 @@ signs in to Azure with a short-lived token (OIDC).
 Paste this whole block into Cloud Shell (long-press › Paste). It prints three values at the end.
 
 ```bash
-RG=memories-rg
+RG=rg-memories-prod-cin-001
 REPO=sujay-m-kulkarni/memories
-az group create -n $RG -l centralindia -o none
+az group create -n $RG -l centralindia --tags workload=memories environment=prod owner="Sujay Kulkarni" -o none
 for p in Microsoft.App Microsoft.OperationalInsights Microsoft.Sql Microsoft.Storage Microsoft.Consumption; do
   az provider register -n $p -o none
 done
-APP=$(az ad app create --display-name memories-github --query appId -o tsv)
+APP=$(az ad app create --display-name sp-memories-github-prod --query appId -o tsv)
 az ad sp create --id $APP -o none
 az ad app federated-credential create --id $APP --parameters "{\"name\":\"github-main\",\"issuer\":\"https://token.actions.githubusercontent.com\",\"subject\":\"repo:$REPO:ref:refs/heads/main\",\"audiences\":[\"api://AzureADTokenExchange\"]}" -o none
 sleep 30   # let the new identity reach every Azure region
@@ -49,7 +57,7 @@ echo "AZURE_SUBSCRIPTION_ID=$(az account show --query id -o tsv)"
 ```
 
 *Why Owner on the resource group only:* the deployment gives the API access to storage, which needs permission to
-assign roles. It can't touch anything outside `memories-rg`.
+assign roles. It can't touch anything outside `rg-memories-prod-cin-001`.
 
 ## Step 3 — Make an admin key
 
@@ -98,7 +106,7 @@ From then on, every merge deploys by itself.
 In Cloud Shell, with the API address from the run summary and your admin key:
 
 ```bash
-API=https://memories-api.<…>.centralindia.azurecontainerapps.io
+API=https://ca-memories-api-prod-cin-001.<…>.centralindia.azurecontainerapps.io
 KEY='<MEM_ADMIN_KEY>'
 curl -s -X POST $API/admin/allowed-emails -H "X-Admin-Key: $KEY" -H "Content-Type: application/json" \
   -d '{"email":"you@gmail.com","displayName":"Sujay"}'

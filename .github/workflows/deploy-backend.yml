@@ -19,7 +19,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/memories-api
-  RESOURCE_GROUP: ${{ vars.MEM_RESOURCE_GROUP || 'memories-rg' }}
+  RESOURCE_GROUP: ${{ vars.MEM_RESOURCE_GROUP || 'rg-memories-prod-cin-001' }}
 
 jobs:
   check:
@@ -80,7 +80,7 @@ jobs:
           fi
           url=$(az deployment group create \
             --resource-group "$RESOURCE_GROUP" \
-            --name "memories-${GITHUB_RUN_NUMBER}" \
+            --name "deploy-memories-prod-${GITHUB_RUN_NUMBER}" \
             --template-file infra/main.bicep \
             --parameters image="$TAG" adminKey="$ADMIN_KEY" budgetEmail="$BUDGET_EMAIL" \
             --query properties.outputs.apiUrl.value -o tsv)

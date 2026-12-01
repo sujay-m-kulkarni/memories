@@ -6,16 +6,37 @@
 //   Container Apps    the API; scales to zero; its managed identity reaches storage and SQL, no passwords
 //   Log Analytics     API logs, with a small daily cap
 //   Budget            email when the month's cost passes 80% of the budget
+//
+// The resource group (rg-memories-prod-cin-001) is made once by docs/guides/azure-setup.md and holds only Memories.
 
 targetScope = 'resourceGroup'
 
 @description('Azure region. Central India by default.')
 param location string = resourceGroup().location
 
-@description('Short name used in every resource name.')
+// Names follow Microsoft's Cloud Adoption Framework convention:
+//   <resource type abbreviation>-<workload>-<environment>-<region>-<instance>
+// e.g. ca-memories-api-prod-cin-001. Storage accounts allow only lower-case letters and digits (no hyphens).
+// Storage and SQL server names must be unique across all of Azure, so they end in 4 characters derived from
+// this resource group instead of 001.
+
+@description('Workload name used in every resource name.')
 @minLength(3)
-@maxLength(12)
-param prefix string = 'memories'
+@maxLength(10)
+param workload string = 'memories'
+
+@description('Environment: prod, dev or test.')
+@allowed([ 'prod', 'dev', 'test' ])
+param environmentName string = 'prod'
+
+@description('Short region code used in names (cin = Central India).')
+param regionCode string = 'cin'
+
+@description('Instance number in names.')
+param instance string = '001'
+
+@description('Who owns these resources, for the owner tag.')
+param owner string = 'Sujay Kulkarni'
 
 @description('API container image, e.g. ghcr.io/sujay-m-kulkarni/memories-api:<commit>.')
 param image string
@@ -39,18 +60,32 @@ param budgetEmail string
 @description('First day of the budget period. Leave the default.')
 param budgetStart string = utcNow('yyyy-MM-01')
 
-// Globally unique names, stable for this resource group.
-var suffix = uniqueString(resourceGroup().id)
-var storageName = take('${prefix}${suffix}', 24) // lower-case letters and digits only
-var sqlServerName = '${prefix}-sql-${suffix}'
-var sqlDbName = 'memories'
-var appName = '${prefix}-api'
+var unique4 = take(uniqueString(resourceGroup().id), 4)
+var name = {
+  storage: take('st${workload}${environmentName}${regionCode}${unique4}', 24)
+  sqlServer: 'sql-${workload}-${environmentName}-${regionCode}-${unique4}'
+  sqlDb: 'sqldb-${workload}-${environmentName}'
+  logs: 'log-${workload}-${environmentName}-${regionCode}-${instance}'
+  environment: 'cae-${workload}-${environmentName}-${regionCode}-${instance}'
+  api: 'ca-${workload}-api-${environmentName}-${regionCode}-${instance}'
+  budget: 'budget-${workload}-${environmentName}-monthly'
+}
+
+// Tags on every resource, for cost reports and to see at a glance what something is for.
+var tags = {
+  workload: workload
+  environment: environmentName
+  owner: owner
+  managedBy: 'bicep'
+  repo: 'sujay-m-kulkarni/memories'
+}
 
 // ---------------------------------------------------------------- Storage
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
-  name: storageName
+  name: name.storage
   location: location
+  tags: tags
   kind: 'StorageV2'
   sku: { name: 'Standard_LRS' } // one region; keep a copy on an external drive at home
   properties: {
@@ -100,8 +135,9 @@ resource lifecycle 'Microsoft.Storage/storageAccounts/managementPolicies@2023-05
 // ---------------------------------------------------------------- Logs
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
-  name: '${prefix}-logs'
+  name: name.logs
   location: location
+  tags: tags
   properties: {
     sku: { name: 'PerGB2018' }
     retentionInDays: 30
@@ -112,8 +148,9 @@ resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
 // ---------------------------------------------------------------- API (Container Apps)
 
 resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
-  name: '${prefix}-env'
+  name: name.environment
   location: location
+  tags: tags
   properties: {
     appLogsConfiguration: {
       destination: 'log-analytics'
@@ -127,12 +164,13 @@ resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
 
 var googleEnv = [for (id, i) in googleClientIds: { name: 'Google__ClientIds__${i}', value: id }]
 
-var sqlHost = '${sqlServerName}${environment().suffixes.sqlServerHostname}'
-var sqlConnection = 'Server=tcp:${sqlHost},1433;Database=${sqlDbName};Authentication=Active Directory Managed Identity;Encrypt=True;Connect Timeout=60;'
+var sqlHost = '${name.sqlServer}${environment().suffixes.sqlServerHostname}'
+var sqlConnection = 'Server=tcp:${sqlHost},1433;Database=${name.sqlDb};Authentication=Active Directory Managed Identity;Encrypt=True;Connect Timeout=60;'
 
 resource api 'Microsoft.App/containerApps@2024-03-01' = {
-  name: appName
+  name: name.api
   location: location
+  tags: tags
   identity: { type: 'SystemAssigned' }
   properties: {
     managedEnvironmentId: env.id
@@ -198,15 +236,16 @@ resource apiCanUseStorage 'Microsoft.Authorization/roleAssignments@2022-04-01' =
 
 // Entra-only sign-in; the API's own identity is the database admin, so there is no SQL password anywhere.
 resource sql 'Microsoft.Sql/servers@2023-08-01-preview' = {
-  name: sqlServerName
+  name: name.sqlServer
   location: location
+  tags: tags
   properties: {
     minimalTlsVersion: '1.2'
     publicNetworkAccess: 'Enabled'
     administrators: {
       administratorType: 'ActiveDirectory'
       principalType: 'Application'
-      login: appName
+      login: name.api
       sid: api.identity.principalId
       tenantId: subscription().tenantId
       azureADOnlyAuthentication: true
@@ -223,8 +262,9 @@ resource sqlAllowAzure 'Microsoft.Sql/servers/firewallRules@2023-08-01-preview' 
 
 resource db 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
   parent: sql
-  name: sqlDbName
+  name: name.sqlDb
   location: location
+  tags: tags
   sku: { name: 'GP_S_Gen5', tier: 'GeneralPurpose', family: 'Gen5', capacity: 2 }
   properties: {
     useFreeLimit: true // 100,000 vCore seconds and 32 GB free every month
@@ -238,7 +278,7 @@ resource db 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
 // ---------------------------------------------------------------- Budget
 
 resource budget 'Microsoft.Consumption/budgets@2023-11-01' = {
-  name: '${prefix}-monthly'
+  name: name.budget
   properties: {
     category: 'Cost'
     amount: monthlyBudget
