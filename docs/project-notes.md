@@ -20,7 +20,8 @@ in his own Azure account, can be browsed any time from the phone, and are easy t
 | Photo storage | Azure Blob Storage: originals in the **Cold** tier, thumbnails and previews in **Hot**; single-region (LRS) plus a copy on an external drive at home |
 | Delivery | Signed APK on GitHub Releases on every merge to `main`, installed on the phone; no Play Store |
 | Logo | Option 1, **stacked cards** (three fanned photo cards) |
-| Home screen | **Stacked days** (Android recent-apps style), with card-stack sorting and stories as other browse styles |
+| Look and feel | **Material Design 3** (React Native Paper). Two themes the user picks: **Classic** (default, like Google Photos) and **Journal** (memory up top, days as a list, serif headings); each with light and dark. See docs/ui/ui-decisions.md |
+| Browsing | Day cards (Classic) or a list of days (Journal), with card-stack sorting and stories as other ways to browse |
 | Users | **More than one person can use it. Each user gets their own Blob Storage container** (`u-<user id>`), created when they first pair a phone; one user's links and API calls can never reach another user's container |
 | Code | Everything (app, backend, infrastructure, docs) lives in this repository |
 
